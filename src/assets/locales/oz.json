@@ -76,7 +76,13 @@
         "finish_exam": "Testni yakunlash",
         "great_job": "Ajoyib ish, shunday davom eting!",
         "correct_answers": "To‘g‘ri javoblar",
-        "result_submitted_successfully": "Natija muvaffaqiyatli yuborildi"
+        "result_submitted_successfully": "Natija muvaffaqiyatli yuborildi",
+        "prev": "Oldingisi",
+        "fullscreen": "To‘liq ekran",
+        "exit_fullscreen": "To‘liq ekrandan chiqish",
+        "zoom_image": "Kattalashtirish uchun bosing",
+        "close": "Yopish",
+        "result_submission_failed": "Natijani yuborib bo‘lmadi"
     },
     "landing": {
         "subtitle_line1": "Sizning yo‘ldagi",

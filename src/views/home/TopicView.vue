@@ -52,6 +52,7 @@ import { useRouter } from 'vue-router'
 import { ArrowLeft } from '@element-plus/icons-vue'
 import { useQuestionStore } from '@/stores/questions'
 import { useExamStore } from '@/stores'
+import { enterFullscreen, exitFullscreen } from '@/composables/useTestScreen'
 import { useI18n } from 'vue-i18n'
 const examStore = useExamStore()
 const subjectStore = useSubjectStore()
@@ -80,12 +81,17 @@ const fetchPage = async (page: any) => {
 }
 
 const openSubject = async (id: any, name: string) => {
-    await questionStore.fetchQuestionSubjectById(id)
-    await examStore.fetchExamStart({ type: 'SUBJECT', subjectId: id })
-    router.push({
-        path: `/topics/${id}`,
-        query: { name },
-    })
+    enterFullscreen() // bosish paytida, await'dan oldin — brauzer to'liq ekranga faqat shunda ruxsat beradi
+    try {
+        await questionStore.fetchQuestionSubjectById(id)
+        await examStore.fetchExamStart({ type: 'SUBJECT', subjectId: id })
+        router.push({
+            path: `/topics/${id}`,
+            query: { name },
+        })
+    } catch (error) {
+        exitFullscreen()
+    }
 }
 
 onMounted(async () => {

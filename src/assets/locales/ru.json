@@ -76,7 +76,13 @@
         "finish_exam": "Завершить тест",
         "great_job": "Отличная работа, так держать!",
         "correct_answers": "Правильные ответы",
-        "result_submitted_successfully": "Результат успешно отправлен"
+        "result_submitted_successfully": "Результат успешно отправлен",
+        "prev": "Назад",
+        "fullscreen": "Полный экран",
+        "exit_fullscreen": "Выйти из полноэкранного режима",
+        "zoom_image": "Нажмите, чтобы увеличить",
+        "close": "Закрыть",
+        "result_submission_failed": "Не удалось отправить результат"
     },
     "landing": {
         "subtitle_line1": "Ваш спутник",

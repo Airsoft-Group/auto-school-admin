@@ -51,6 +51,7 @@ import { useRouter } from 'vue-router'
 import { ArrowLeft } from '@element-plus/icons-vue'
 import { useTicketStore } from '@/stores/ticket'
 import { useExamStore } from '@/stores'
+import { enterFullscreen, exitFullscreen } from '@/composables/useTestScreen'
 const examStore = useExamStore()
 const router = useRouter()
 const ticketStore = useTicketStore()
@@ -73,11 +74,16 @@ const fetchPage = async (page: number) => {
 }
 
 const openTicket = async (id: number, name: string) => {
-    await examStore.fetchExamStart({ type: 'TICKET', ticketId: id })
-    router.push({
-        path: `/tickets/${id}`,
-        query: { name },
-    })
+    enterFullscreen() // bosish paytida, await'dan oldin — brauzer to'liq ekranga faqat shunda ruxsat beradi
+    try {
+        await examStore.fetchExamStart({ type: 'TICKET', ticketId: id })
+        router.push({
+            path: `/tickets/${id}`,
+            query: { name },
+        })
+    } catch (error) {
+        exitFullscreen()
+    }
 }
 
 onMounted(() => {

@@ -76,7 +76,13 @@
         "finish_exam": "Тестни якунлаш",
         "great_job": "Ажойиб иш, шундай давом этинг!",
         "correct_answers": "Тўғри жавоблар",
-        "result_submitted_successfully": "Натижа муваффақиятли юборилди"
+        "result_submitted_successfully": "Натижа муваффақиятли юборилди",
+        "prev": "Олдингиси",
+        "fullscreen": "Тўлиқ экран",
+        "exit_fullscreen": "Тўлиқ экрандан чиқиш",
+        "zoom_image": "Катталаштириш учун босинг",
+        "close": "Ёпиш",
+        "result_submission_failed": "Натижани юбориб бўлмади"
     },
     "landing": {
         "subtitle_line1": "Сизнинг йўлдаги",
