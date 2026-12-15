@@ -52,7 +52,14 @@ export const useQuestionStore = defineStore('question', {
     }),
 
     actions: {
-        async fetchQuestion(filters: { page: number; limit: number; search?: string | null; subjectId?: string | null; ticketId?: string | null }) {
+        async fetchQuestion(filters: {
+            page: number
+            limit: number
+            search?: string | null
+            subjectId?: string | null
+            ticketId?: string | null
+            isHidden?: 'true' | 'false'
+        }) {
             const res = await request.get('/v1/questions', { params: filters })
             this.questions = res
         },
@@ -77,6 +84,10 @@ export const useQuestionStore = defineStore('question', {
         },
         async updateQuestion(id: string, payload: any) {
             return request.put(`/v1/questions/${id}`, payload)
+        },
+        // Belgilangan (yashirin) savol o'quvchilarga ko'rinmaydi: testlarda, imtihonda, saqlanganlarda
+        async setQuestionHidden(id: string, isHidden: boolean) {
+            return request.put(`/v1/questions/${id}`, { isHidden })
         },
         async deleteQuestion(id: string) {
             return request.delete(`/v1/questions/${id}`)
