@@ -26,26 +26,6 @@
                     {{ dayjs(row.accessEndAt).format('YYYY-MM-DD') }}
                 </template>
             </el-table-column>
-            <el-table-column label="Password" min-width="180" align="center">
-                <template #default="{ row }">
-                    <div class="flex items-center justify-center gap-2">
-                        <span class="font-mono text-gray-700">
-                            {{ row.showPassword ? row.password : maskPassword(row.password) }}
-                        </span>
-
-                        <el-tooltip :content="row.showPassword ? 'Hide password' : 'Show password'" placement="top">
-                            <el-button size="small" text @click="togglePassword(row)">
-                                <el-icon v-if="row.showPassword" color="#333">
-                                    <View />
-                                </el-icon>
-                                <el-icon v-else color="#666" class="rotate-180 opacity-70">
-                                    <View />
-                                </el-icon>
-                            </el-button>
-                        </el-tooltip>
-                    </div>
-                </template>
-            </el-table-column>
             <el-table-column label="Actions" width="160" align="center">
                 <template #default="{ row }">
                     <div class="flex items-center justify-center gap-2">
@@ -88,8 +68,11 @@
                             @blur="validatePhone"
                         />
                     </el-form-item>
-                    <el-form-item label="Password" prop="password">
-                        <el-input v-model="ruleForm.password" placeholder="Enter password" />
+                    <el-form-item label="Password" prop="password" :required="!isEditing">
+                        <el-input
+                            v-model="ruleForm.password"
+                            :placeholder="isEditing ? 'New password (leave empty to keep current)' : 'Enter password'"
+                        />
                     </el-form-item>
                     <el-form-item label="From date" prop="accessStartAt">
                         <el-date-picker
@@ -128,18 +111,16 @@
 import { ref, reactive, onMounted, computed } from 'vue'
 import { dayjs, ElMessage, ElMessageBox, FormInstance, FormRules } from 'element-plus'
 import { useUserManagementStore } from '@/stores'
-import { DeleteFilled, EditPen, View } from '@element-plus/icons-vue'
+import { DeleteFilled, EditPen } from '@element-plus/icons-vue'
 import { useI18n } from 'vue-i18n'
 const i18n = useI18n()
 const usersStore = useUserManagementStore()
 const users = computed(() => usersStore.users)
-const viewPassword = computed(() => usersStore.password)
 const loading = ref(false)
 const isModalOpen = ref(false)
 const isEditing = ref(false)
 const ruleFormRef = ref<FormInstance>()
 const editingId = ref<string | null>(null)
-const maskPassword = (password: string) => '•'.repeat(8)
 const phoneError = ref('')
 const ruleForm = reactive({
     fullName: '',
@@ -158,6 +139,22 @@ const validatePhone = () => {
     if (!validPrefixes.includes(prefix)) {
         phoneError.value = i18n.t('validation.invalidPrefix')
     }
+}
+// Yangi foydalanuvchiga parol majburiy; tahrirlashda faqat yangi parol qo'yilsa yoziladi
+const validatePassword = (rule: any, value: string, callback: any) => {
+    if (!value) {
+        return isEditing.value ? callback() : callback(new Error('Password is required'))
+    }
+    if (value.length < 6) {
+        return callback(new Error('Password must be at least 6 characters'))
+    }
+    callback()
+}
+// Bazadagi "+998901234567" forma maskasi formatiga: "90 123-45-67"
+const toFormPhone = (phone?: string) => {
+    const digits = (phone || '').replace(/\D/g, '').replace(/^998/, '')
+    if (digits.length !== 9) return digits
+    return `${digits.slice(0, 2)} ${digits.slice(2, 5)}-${digits.slice(5, 7)}-${digits.slice(7)}`
 }
 const validateEndDate = (rule: any, value: string, callback: any) => {
     if (!value) {
@@ -185,10 +182,7 @@ const rules = reactive<FormRules>({
             trigger: ['blur'],
         },
     ],
-    password: [
-        { required: true, message: 'Password is required', trigger: 'blur' },
-        { min: 6, message: 'Password must be at least 6 characters', trigger: 'blur' },
-    ],
+    password: [{ validator: validatePassword, trigger: 'blur' }],
     accessStartAt: [{ required: true, message: 'From date is required', trigger: 'change' }],
     accessEndAt: [
         { required: true, message: 'To date is required', trigger: 'change' },
@@ -210,30 +204,12 @@ function openCreateModal() {
     isModalOpen.value = true
 }
 
-const togglePassword = async (row: any) => {
-    if (row.showPassword) {
-        row.showPassword = false
-        row.password = '********'
-        return
-    }
-    try {
-        loading.value = true
-        await usersStore.viewPassword(row.id)
-        row.password = viewPassword.value?.data?.plainPassword
-        row.showPassword = true
-    } catch (err) {
-        ElMessage.error('Failed to fetch password')
-    } finally {
-        loading.value = false
-    }
-}
-
 function openEditModal(user: any) {
     isEditing.value = true
     editingId.value = user.id ?? null
     Object.assign(ruleForm, {
         fullName: user.fullName,
-        phoneNumber: user.phoneNumber,
+        phoneNumber: toFormPhone(user.phoneNumber),
         password: '',
         accessStartAt: user.accessStartAt || '',
         accessEndAt: user.accessEndAt || '',
@@ -261,7 +237,7 @@ const submitForm = async (formEl: FormInstance | undefined) => {
                     await usersStore.updateUser(editingId.value, {
                         fullName: ruleForm.fullName,
                         phoneNumber: '+998' + ruleForm.phoneNumber.replace(/\s|-/g, ''),
-                        password: ruleForm.password,
+                        ...(ruleForm.password ? { password: ruleForm.password } : {}),
                         accessStartAt: ruleForm.accessStartAt,
                         accessEndAt: ruleForm.accessEndAt,
                     })

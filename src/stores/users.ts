@@ -15,7 +15,6 @@ export interface Users {
 
 interface UsersState {
     users: ApiResponse<Users>
-    password: any
 }
 
 export const useUserManagementStore = defineStore('users', {
@@ -23,7 +22,6 @@ export const useUserManagementStore = defineStore('users', {
         users: {
             data: [] as any,
         },
-        password: null,
     }),
 
     actions: {
@@ -39,10 +37,6 @@ export const useUserManagementStore = defineStore('users', {
         },
         async deleteUser(id: string) {
             return request.delete(`/v1/users/${id}`)
-        },
-        async viewPassword(id: string) {
-            const response = await request.get(`/v1/users/${id}/password`)
-            this.password = response
         },
     },
 })
