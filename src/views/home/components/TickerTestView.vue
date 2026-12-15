@@ -50,15 +50,34 @@
 
         <!-- Quiz Content -->
         <div v-else>
-            <div class="flex justify-between items-center mb-4">
+            <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
                 <div class="flex flex-col gap-2">
-                    <h2 class="text-lg font-semibold text-white">{{ t('test.question') }} {{ currentIndex + 1 }}/{{ totalQuestions }}</h2>
+                    <div class="flex items-center gap-3">
+                        <el-button
+                            circle
+                            :icon="ArrowLeftBold"
+                            :disabled="currentIndex === 0"
+                            :title="`${t('test.prev')} (←)`"
+                            @click="goToQuestion(currentIndex - 1)"
+                        />
+                        <h2 class="text-lg font-semibold text-white whitespace-nowrap">
+                            {{ t('test.question') }} {{ currentIndex + 1 }}/{{ totalQuestions }}
+                        </h2>
+                        <el-button
+                            circle
+                            :icon="ArrowRightBold"
+                            :disabled="currentIndex >= totalQuestions - 1"
+                            :title="`${t('test.next')} (→)`"
+                            @click="goToQuestion(currentIndex + 1)"
+                        />
+                    </div>
                     <h1 class="text-xl font-bold capitalize text-white">{{ ticketName || 'Bilet nomi' }}</h1>
                 </div>
                 <div class="flex items-center gap-4">
                     <el-tag :type="getTimerType()" size="large" class="!text-base !text-[#0061FF] !font-semibold">
                         ⏱ {{ formatTime(timeLeft) }}
                     </el-tag>
+                    <FullscreenButton />
                     <button
                         class="text-white hover:text-yellow-300 transition-colors"
                         :class="currentQuestion?.isSaved ? 'text-yellow-300' : 'text-white'"
@@ -108,7 +127,7 @@
                 </div>
                 <div class="col-span-2">
                     <div class="p-5 mb-4 flex flex-col overflow-hidden shadow-sm border border-[#fff] rounded-xl">
-                        <img
+                        <ZoomableImage
                             v-if="currentQuestion?.file?.path"
                             :src="getImageUrl(currentQuestion.file.path)"
                             :alt="currentQuestion.file.name || 'Question Image'"
@@ -140,7 +159,10 @@
     </div>
 </template>
 <script setup lang="ts">
-import { useExam } from '@/composables'
+import { answerIndexFromKey, shouldIgnoreTestKey, useExam } from '@/composables'
+import FullscreenButton from '@/components/common/FullscreenButton.vue'
+import ZoomableImage from '@/components/common/ZoomableImage.vue'
+import { ArrowLeftBold, ArrowRightBold, Right } from '@element-plus/icons-vue'
 import { useQuestionStore } from '@/stores/questions'
 import DefaultImage from '@/assets/images/default-image.svg'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
@@ -169,10 +191,13 @@ const score = computed(() => ticket.value?.score ?? 0)
 const totalQuestions = computed(() => ticket.value?.totalQuestions ?? 0)
 const isCurrentQuestionAnswered = computed(() => ticket.value?.isCurrentQuestionAnswered ?? false)
 
+let advanceTimer: ReturnType<typeof setTimeout> | null = null
+
 const selectAnswer = (answerId: string) => {
-    if (isCurrentQuestionAnswered.value) return
+    if (isCurrentQuestionAnswered.value || advanceTimer) return
     ticket.value?.selectAnswer(answerId)
-    setTimeout(() => {
+    advanceTimer = setTimeout(() => {
+        advanceTimer = null
         ticket.value?.nextQuestion()
     }, 500)
 }
@@ -219,7 +244,14 @@ const goToHome = () => {
 }
 
 const handlePageChange = (page: number) => {
-    ticket.value?.jumpToQuestion(page - 1)
+    goToQuestion(page - 1)
+}
+
+// Savollar orasida o'tish (strelka tugmalari, ←/→, raqamli tugmalar).
+// Javob tanlangandan keyingi 0,5 soniyada o'tish yo'q — aks holda javob boshqa savolga yozilib ketadi
+const goToQuestion = (index: number) => {
+    if (advanceTimer || index < 0 || index >= totalQuestions.value) return
+    ticket.value?.jumpToQuestion(index)
 }
 
 const getImageUrl = (path: string): string => {
@@ -285,39 +317,27 @@ const getPaginationButtonClass = (index: number): string => {
     }
 
     if (isCurrent) {
-        baseClass += 'ring-2 inset-ring scale-110'
+        baseClass += ' ring-2 ring-blue-500 scale-110'
     }
 
     return baseClass
 }
 
 const handleKeyPress = (event: KeyboardEvent) => {
-    const fKeyMap: Record<string, number> = {
-        F1: 0,
-        F2: 1,
-        F3: 2,
-        F4: 3,
-        F5: 4,
-    }
+    if (!ticket.value || finished.value || openModal.value || shouldIgnoreTestKey(event)) return
 
-    if (event.key in fKeyMap) {
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         event.preventDefault()
-
-        const index = fKeyMap[event.key]
-        const answers = currentQuestion.value?.answers || []
-
-        if (answers[index]) {
-            selectAnswer(answers[index].id)
-        }
+        goToQuestion(currentIndex.value + (event.key === 'ArrowRight' ? 1 : -1))
+        return
     }
 
-    if (event.key >= '1' && event.key <= '5') {
-        const index = parseInt(event.key) - 1
-        const answers = currentQuestion.value?.answers || []
-
-        if (answers[index]) {
-            selectAnswer(answers[index].id)
-        }
+    const index = answerIndexFromKey(event)
+    if (index === null) return
+    if (event.key.startsWith('F')) event.preventDefault() // F1 — brauzer yordami, F5 — sahifani yangilash
+    const answers = currentQuestion.value?.answers || []
+    if (answers[index]) {
+        selectAnswer(answers[index].id)
     }
 }
 
@@ -341,6 +361,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
     window.removeEventListener('keydown', handleKeyPress)
+    if (advanceTimer) clearTimeout(advanceTimer)
     ticket.value?.cleanup()
 })
 </script>

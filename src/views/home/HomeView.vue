@@ -178,14 +178,8 @@ async function handleCardClick(route: string, card?: any) {
     if (!userStore.token) {
         router.push('/login')
     } else if (card?.isExam) {
-        try {
-            await examStore.fetchExamStart({ type: 'RANDOM' })
-            router.push({
-                name: 'exams',
-            })
-        } catch (error) {
-            console.error('Exam API error:', error)
-        }
+        // Savollar soni (20/40/50/100) imtihon sahifasida tanlanadi, imtihon o'sha yerda boshlanadi
+        router.push({ name: 'exams' })
     } else {
         router.push(route)
     }

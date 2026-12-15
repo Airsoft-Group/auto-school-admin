@@ -49,7 +49,7 @@
                     </div>
                     <div class="col-span-2">
                         <div class="p-5 mb-4 flex flex-col overflow-hidden shadow-sm border border-[#fff] rounded-xl">
-                            <img
+                            <ZoomableImage
                                 v-if="item.question?.file?.path"
                                 :src="getImageUrl(item.question.file.path)"
                                 :alt="item.question.file.name || 'Question Image'"
@@ -69,6 +69,7 @@ import { ArrowLeft } from '@element-plus/icons-vue'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import DefaultImage from '@/assets/images/default-image.svg'
+import ZoomableImage from '@/components/common/ZoomableImage.vue'
 import { useRouter } from 'vue-router'
 const questionStore = useQuestionStore()
 const savedQuestions = computed(() => questionStore.savedQuestion)

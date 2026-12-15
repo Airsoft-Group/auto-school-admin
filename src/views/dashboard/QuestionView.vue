@@ -1,30 +1,35 @@
 <template>
     <div>
         <h2 class="text-2xl font-semibold text-gray-800 mb-4">Questions</h2>
-        <div class="flex items-center justify-between mb-5">
-            <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+            <div class="flex flex-wrap items-center gap-3">
                 <el-input
                     :prefix-icon="Search"
                     type="text"
                     autocomplete="off"
                     v-model="filters.search"
                     @keypress.enter="fetchQuestions"
-                    class="min-w-[300px]"
+                    class="!w-[300px]"
                     placeholder="Search question..."
                     clearable
                 />
-                <el-select class="min-w-[150px]" v-model="filters.subjectId" placeholder="Select Subject" clearable @change="fetchQuestions">
+                <el-select class="!w-[150px]" v-model="filters.subjectId" placeholder="Select Subject" clearable @change="fetchQuestions">
                     <el-option v-for="item in [...subjectStore.getSubjectSelect]" :key="item.value" :label="item.label" :value="item.value" />
                 </el-select>
 
-                <el-select class="min-w-[150px]" v-model="filters.ticketId" placeholder="Select Ticket" clearable @change="fetchQuestions">
+                <el-select class="!w-[150px]" v-model="filters.ticketId" placeholder="Select Ticket" clearable @change="fetchQuestions">
                     <el-option v-for="item in [...ticketStore.getTicketSelect]" :key="item.value" :label="item.label" :value="item.value" />
+                </el-select>
+
+                <el-select class="!w-[150px]" v-model="filters.isHidden" placeholder="Visibility" clearable @change="onVisibilityChange">
+                    <el-option label="Visible" value="false" />
+                    <el-option label="Hidden" value="true" />
                 </el-select>
             </div>
             <el-button type="primary" @click="openCreateModal">+ Add Question</el-button>
         </div>
 
-        <el-table style="width: 100%" class="whiteStripe" :data="questions.data" v-loading="loading">
+        <el-table style="width: 100%" class="whiteStripe" :data="questions.data" v-loading="loading" :row-class-name="hiddenRowClass">
             <el-table-column label="№" width="70" align="center" type="index" :index="indexMethod" />
             <el-table-column label="Question (🇺🇿)" min-width="320" align="left">
                 <template #default="{ row }">
@@ -41,6 +46,20 @@
             <el-table-column label="Ticket" width="160" align="center">
                 <template #default="{ row }">
                     {{ row.ticket?.name || '-' }}
+                </template>
+            </el-table-column>
+            <el-table-column width="110" align="center">
+                <template #header>
+                    <el-tooltip content="Belgilangan savol o‘quvchilarga ko‘rinmaydi" placement="top">
+                        <span class="cursor-help border-b border-dashed border-gray-400">Hidden</span>
+                    </el-tooltip>
+                </template>
+                <template #default="{ row }">
+                    <el-checkbox
+                        :model-value="!!row.isHidden"
+                        :disabled="hiddenSaving.has(row.id)"
+                        @change="(value: boolean | string | number) => toggleHidden(row, Boolean(value))"
+                    />
                 </template>
             </el-table-column>
             <el-table-column label="Answers" width="160" align="center">
@@ -76,6 +95,7 @@
         </div>
         <el-dialog v-model="viewVisible" title="Question Details" width="600px" :before-close="() => (viewVisible = false)">
             <div v-if="currentQuestion" class="space-y-3">
+                <el-tag v-if="currentQuestion.isHidden" type="warning">Hidden — o‘quvchilarga ko‘rinmaydi</el-tag>
                 <div>
                     <h4 class="font-semibold text-gray-800 mb-1">🇺🇿 O‘zbekcha:</h4>
                     <p>{{ currentQuestion.title?.oz }}</p>
@@ -263,6 +283,7 @@ const filters = reactive({
     search: undefined as any,
     subjectId: undefined as any,
     ticketId: undefined as any,
+    isHidden: undefined as 'true' | 'false' | undefined,
 })
 
 const ruleForm = reactive({
@@ -313,8 +334,32 @@ const clearTranslations = () => {
 
 const fetchQuestions = async () => {
     loading.value = true
-    await questionStore.fetchQuestion(filters)
+    // Tozalangan filtr '' bo'lib qoladi — backend faqat 'true'/'false' qabul qiladi
+    await questionStore.fetchQuestion({ ...filters, isHidden: filters.isHidden || undefined })
     loading.value = false
+}
+
+const onVisibilityChange = () => {
+    filters.page = 1
+    fetchQuestions()
+}
+
+// Galochka: belgilangan savol o'quvchilarga ko'rinmaydi (testlar, imtihon, saqlanganlar)
+const hiddenSaving = ref(new Set<string>())
+const hiddenRowClass = ({ row }: { row: any }) => (row.isHidden ? 'question-hidden-row' : '')
+
+const toggleHidden = async (row: any, isHidden: boolean) => {
+    const previous = !!row.isHidden
+    row.isHidden = isHidden
+    hiddenSaving.value.add(row.id)
+    try {
+        await questionStore.setQuestionHidden(row.id, isHidden)
+        ElMessage.success(isHidden ? 'Savol yashirildi — o‘quvchilarga ko‘rinmaydi' : 'Savol yana o‘quvchilarga ko‘rinadi')
+    } catch (error) {
+        row.isHidden = previous // xato xabarini interceptor ko'rsatadi
+    } finally {
+        hiddenSaving.value.delete(row.id)
+    }
 }
 const handlePageChange = (page: number) => {
     filters.page = page
@@ -475,3 +520,10 @@ onMounted(() => {
     }
 })
 </script>
+
+<style scoped>
+/* Yashirin savol qatori xira (.whiteStripe td rangi !important bilan berilgan) */
+:deep(.question-hidden-row) td {
+    color: #9ca3af !important;
+}
+</style>
