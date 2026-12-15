@@ -13,7 +13,7 @@
             <el-table-column prop="role" label="Role" min-width="200" />
             <el-table-column prop="phoneNumber" label="Phone" min-width="220">
                 <template #default="{ row }">
-                    {{ row.phoneNumber.replace(/\s|-/g, '') }}
+                    {{ row.phoneNumber?.replace(/\s|-/g, '') || '-' }}
                 </template>
             </el-table-column>
             <el-table-column prop="accessStartAt" label="Access start" min-width="220">
