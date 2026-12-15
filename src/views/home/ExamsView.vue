@@ -3,6 +3,26 @@
         <div v-if="loading" class="p-6">
             <el-skeleton :rows="5" animated />
         </div>
+
+        <!-- Savollar sonini tanlash: 20 / 40 / 50 / 100 -->
+        <div v-else-if="!exam" class="flex flex-col items-center justify-center min-h-[70vh] py-10">
+            <h2 class="text-3xl font-bold text-white mb-2 text-center">{{ t('dashboard.cards.exam.title') }}</h2>
+            <p class="text-white/80 text-lg mb-8 text-center">{{ t('test.choose_count') }}</p>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 w-full max-w-3xl">
+                <button
+                    v-for="count in EXAM_QUESTION_COUNTS"
+                    :key="count"
+                    type="button"
+                    class="group flex flex-col items-center justify-center gap-1 rounded-2xl border-2 border-white/60 bg-black/30 px-4 py-6 text-white backdrop-blur-sm transition hover:border-[#18BB49] hover:bg-[#18BB49] focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+                    @click="chooseCount(count)"
+                >
+                    <span class="text-5xl font-extrabold leading-none">{{ count }}</span>
+                    <span class="text-base font-semibold">{{ t('test.questions_label') }}</span>
+                    <span class="text-sm text-white/80 group-hover:text-white">⏱ {{ count }} {{ t('test.minutes') }}</span>
+                </button>
+            </div>
+        </div>
+
         <div v-else-if="finished" class="flex flex-col items-center justify-center min-h-[70vh] py-10">
             <div class="relative p-10 text-center max-w-md w-full animate-fadeIn">
                 <div class="flex justify-center mb-6">
@@ -38,22 +58,42 @@
                 </div>
 
                 <div class="flex flex-col sm:flex-row justify-center gap-4 mt-6">
-                    <el-button size="large" class="!px-8 !rounded-full !text-white !border-none !bg-[#18BB49]" @click="goToTopics">
+                    <el-button size="large" class="!px-8 !rounded-full !ml-0" @click="retake">
+                        {{ t('test.retake') }}
+                    </el-button>
+                    <el-button size="large" class="!px-8 !rounded-full !text-white !border-none !bg-[#18BB49] !ml-0" @click="goToTopics">
                         {{ t('app.home') }}
                     </el-button>
                 </div>
             </div>
         </div>
         <div v-else>
-            <div class="flex justify-between items-center mb-4">
-                <div class="flex flex-col gap-2">
-                    <h2 class="text-lg font-semibold text-white">{{ t('test.question') }} {{ currentIndex + 1 }}/{{ totalQuestions }}</h2>
+            <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
+                <div class="flex items-center gap-3">
+                    <el-button
+                        circle
+                        :icon="ArrowLeftBold"
+                        :disabled="currentIndex === 0"
+                        :title="`${t('test.prev')} (←)`"
+                        @click="goToQuestion(currentIndex - 1)"
+                    />
+                    <h2 class="text-lg font-semibold text-white whitespace-nowrap">
+                        {{ t('test.question') }} {{ currentIndex + 1 }}/{{ totalQuestions }}
+                    </h2>
+                    <el-button
+                        circle
+                        :icon="ArrowRightBold"
+                        :disabled="currentIndex >= totalQuestions - 1"
+                        :title="`${t('test.next')} (→)`"
+                        @click="goToQuestion(currentIndex + 1)"
+                    />
                 </div>
                 <div class="flex items-center gap-4">
                     <el-tag :type="getTimerType()" size="large" class="!text-base !text-[#0061FF] !font-semibold">
                         ⏱ {{ formatTime(timeLeft) }}
                     </el-tag>
-                    <el-button type="success" size="large" class="flex-1 w-full !ml-0 mt-4 md:mt-0 !bg-[#18BB49] !border-none" @click="finishExam">
+                    <FullscreenButton />
+                    <el-button type="success" size="large" class="flex-1 w-full !ml-0 !bg-[#18BB49] !border-none" @click="finishExam">
                         {{ t('test.finish_exam') }}
                     </el-button>
                 </div>
@@ -71,7 +111,7 @@
                             :key="option.id"
                             class="flex items-center gap-3 border rounded-lg px-4 py-3 transition-all cursor-pointer"
                             :class="answerClass(option.id)"
-                            @click="selectAnswer(option.id)"
+                            @click="pickAnswer(option.id)"
                         >
                             <span class="font-semibold text-white min-w-[40px] bg-[#696969] w-[40px] h-[40px] flex items-center justify-center"
                                 >F{{ i + 1 }}.</span
@@ -90,7 +130,7 @@
                 </div>
                 <div class="col-span-2">
                     <div class="p-5 mb-4 flex flex-col overflow-hidden shadow-sm border border-[#fff] rounded-xl">
-                        <img
+                        <ZoomableImage
                             v-if="currentQuestion?.file?.path"
                             :src="getImageUrl(currentQuestion.file.path)"
                             :alt="currentQuestion.file.name || 'Question Image'"
@@ -114,34 +154,76 @@
                 </div>
             </div>
         </div>
+
+        <!-- Tanlangan javob ekranda ko'rsatiladi; faqat [Tasdiqlash] dan keyin hisoblanadi -->
+        <el-dialog v-model="confirmOpen" :title="t('test.confirm_answer_title')" width="min(92vw, 520px)" align-center :show-close="false">
+            <div v-if="pendingAnswer" class="flex items-stretch overflow-hidden rounded-lg border-2 border-blue-500 bg-blue-50">
+                <span class="flex min-w-[52px] items-center justify-center bg-blue-500 text-lg font-bold text-white"
+                    >F{{ pendingAnswer.index + 1 }}</span
+                >
+                <span class="px-4 py-3 text-lg text-gray-900 break-words">{{ pendingAnswer.title?.[lang] }}</span>
+            </div>
+            <template #footer>
+                <div class="flex gap-3">
+                    <el-button type="success" size="large" class="flex-1 !bg-[#18BB49] !border-none" @click="confirmAnswer">
+                        {{ t('test.confirm') }}
+                        <span class="ml-2 hidden sm:inline text-xs opacity-80">Enter</span>
+                    </el-button>
+                    <el-button size="large" class="flex-1 !ml-0" @click="cancelAnswer">
+                        {{ t('test.cancel') }}
+                        <span class="ml-2 hidden sm:inline text-xs opacity-60">Esc</span>
+                    </el-button>
+                </div>
+            </template>
+        </el-dialog>
     </div>
 </template>
 
 <script setup lang="ts">
 import { useExamStore } from '@/stores'
-import { Right } from '@element-plus/icons-vue'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { ArrowLeftBold, ArrowRightBold, Right } from '@element-plus/icons-vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import DefaultImage from '@/assets/images/default-image.svg'
-import { useExam } from '@/composables'
-import { useRouter } from 'vue-router'
+import { answerIndexFromKey, enterFullscreen, exitFullscreen, shouldIgnoreTestKey, useExam } from '@/composables'
+import FullscreenButton from '@/components/common/FullscreenButton.vue'
+import ZoomableImage from '@/components/common/ZoomableImage.vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+
+// Yakuniy imtihondagi savollar soni (backend ham faqat shularni qabul qiladi); vaqt — har savolga 1 daqiqa
+const EXAM_QUESTION_COUNTS = [20, 40, 50, 100]
+
 const { t, locale } = useI18n()
 const lang = computed(() => locale.value as any)
 const loading = ref(false)
+const route = useRoute()
 const router = useRouter()
 const examStore = useExamStore()
 
-const totalQuestions = computed(() => exam.value?.totalQuestions ?? 0)
 const exam = ref<ReturnType<typeof useExam> | null>(null)
+const totalQuestions = computed(() => exam.value?.totalQuestions ?? 0)
 const currentQuestion = computed(() => exam.value?.currentQuestion || null)
 const currentIndex = computed(() => exam.value?.currentIndex ?? 0)
 const selectedAnswer = computed(() => exam.value?.selectedAnswer ?? null)
 const timeLeft = computed(() => exam.value?.timeLeft ?? 0)
 const isCurrentQuestionAnswered = computed(() => exam.value?.isCurrentQuestionAnswered ?? false)
 const finished = computed(() => exam.value?.finished ?? false)
-const currentQuestionIndex = ref(0)
 const score = computed(() => exam.value?.score ?? 0)
+
+// Tasdiqlanishi kutilayotgan javob: bosilgan javob oynada ko'rsatiladi, [Tasdiqlash] dan keyingina hisoblanadi
+const pendingAnswerId = ref<string | null>(null)
+const pendingAnswer = computed(() => {
+    const answers = currentQuestion.value?.answers || []
+    const index = answers.findIndex((a) => a.id === pendingAnswerId.value)
+    return index === -1 ? null : { ...answers[index], index }
+})
+const confirmOpen = computed({
+    get: () => pendingAnswerId.value !== null,
+    set: (open: boolean) => {
+        if (!open) pendingAnswerId.value = null
+    },
+})
 
 const formatTime = (seconds: number): string => {
     const hours = Math.floor(seconds / 3600)
@@ -150,12 +232,21 @@ const formatTime = (seconds: number): string => {
     return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
 }
 
-const selectAnswer = (answerId: string) => {
+const pickAnswer = (answerId: string) => {
     if (isCurrentQuestionAnswered.value) return
-    exam.value?.selectAnswer(answerId)
-    setTimeout(() => {
-        exam.value?.nextQuestion()
-    }, 500)
+    pendingAnswerId.value = answerId
+}
+
+const confirmAnswer = () => {
+    const answerId = pendingAnswerId.value
+    if (!answerId || !exam.value) return
+    pendingAnswerId.value = null
+    exam.value.selectAnswer(answerId)
+    exam.value.nextQuestion()
+}
+
+const cancelAnswer = () => {
+    pendingAnswerId.value = null
 }
 
 const nextQuestion = () => {
@@ -165,13 +256,62 @@ const nextQuestion = () => {
     exam.value?.nextQuestion()
 }
 
+// Savollar orasida o'tish (strelka tugmalari, ←/→, raqamli tugmalar)
+const goToQuestion = (index: number) => {
+    if (index < 0 || index >= totalQuestions.value) return
+    exam.value?.jumpToQuestion(index)
+}
+
+const handlePageChange = (page: number) => {
+    goToQuestion(page - 1)
+}
+
+// Boshqa savolga o'tilsa tasdiqlanmagan javob bekor bo'ladi
+watch(currentIndex, () => {
+    pendingAnswerId.value = null
+})
+
 const getTimerType = () => {
     if (timeLeft.value < 300) return 'danger'
     if (timeLeft.value < 600) return 'warning'
     return 'success'
 }
 
+// Yangi imtihon: oldingi imtihonlardan brauzerda qolgan holatlar o'chiriladi (to'planib qolmasin)
+const clearSavedExamStates = () => {
+    Object.keys(localStorage)
+        .filter((key) => key.startsWith('exam_state_exam_'))
+        .forEach((key) => localStorage.removeItem(key))
+}
+
+const startExam = async (count: number, forceNew: boolean) => {
+    loading.value = true
+    try {
+        await examStore.fetchExamStart({ type: 'RANDOM', questionCount: count, forceNew })
+        const data = examStore.exams?.data
+        if (!data?.questions?.length) throw new Error('Imtihon savollari kelmadi')
+        if (!data.isResumed) clearSavedExamStates()
+        // Davom ettirilgan imtihonda vaqt serverdagi qolgan daqiqalardan (brauzerda holat saqlanmagan bo'lsa)
+        const minutes = data.isResumed ? data.remainingTime : data.timeLimit
+        exam.value = useExam(data.questions, 'exam', undefined, data.id || data.sessionId, minutes)
+        // URL'da savollar soni turadi: sahifa yangilansa shu imtihon davom etadi
+        router.replace({ query: { count: String(count) } })
+    } catch (error) {
+        console.error('Imtihonni boshlashda xatolik:', error)
+        exitFullscreen()
+        router.replace({ query: {} })
+    } finally {
+        loading.value = false
+    }
+}
+
+const chooseCount = (count: number) => {
+    enterFullscreen() // bosish paytida chaqiriladi — brauzer to'liq ekranga faqat shunda ruxsat beradi
+    startExam(count, true)
+}
+
 const finishExam = async () => {
+    pendingAnswerId.value = null
     try {
         await exam.value?.finishExam()
         ElMessage.success(t('test.result_submitted_successfully'))
@@ -180,22 +320,27 @@ const finishExam = async () => {
         ElMessage.error(t('test.result_submission_failed'))
     }
 }
+
+// Natija ekranida URL'dagi savollar soni olib tashlanadi: sahifa yangilansa yangi imtihon o'zi boshlanmasin
+watch(finished, (isFinished) => {
+    if (!isFinished) return
+    pendingAnswerId.value = null
+    router.replace({ query: {} })
+})
+
+const retake = () => {
+    exam.value?.cleanup()
+    exam.value = null
+}
+
 const goToTopics = () => {
     router.push('/')
-}
-
-const restart = () => {
-    exam.value?.restart()
-}
-
-const handlePageChange = (page: number) => {
-    exam.value?.jumpToQuestion(page - 1)
 }
 
 const answerClass = (answerId: string): string => {
     const isAnswered = isCurrentQuestionAnswered.value
     const answer = currentQuestion.value?.answers?.find((a) => a.id === answerId)
-    const isSelected = answerId === selectedAnswer.value
+    const isSelected = answerId === selectedAnswer.value || answerId === pendingAnswerId.value
 
     if (isAnswered) {
         if (isSelected) {
@@ -237,38 +382,41 @@ const getPaginationButtonClass = (index: number): string => {
     }
 
     if (isCurrent) {
-        baseClass += 'ring-2 inset-ring scale-110'
+        baseClass += ' ring-2 ring-blue-500 scale-110'
     }
 
     return baseClass
 }
+
 const handleKeyPress = (event: KeyboardEvent) => {
-    const fKeyMap: Record<string, number> = {
-        F1: 0,
-        F2: 1,
-        F3: 2,
-        F4: 3,
-        F5: 4,
+    if (!exam.value || finished.value || loading.value || shouldIgnoreTestKey(event)) return
+
+    // Tasdiqlash oynasi ochiq: Enter — tasdiqlash, Esc — bekor qilish, F1–F5 — boshqa javobni tanlash
+    if (pendingAnswerId.value) {
+        if (event.key === 'Enter') {
+            event.preventDefault()
+            confirmAnswer()
+            return
+        }
+        if (event.key === 'Escape') {
+            cancelAnswer()
+            return
+        }
     }
 
-    if (event.key in fKeyMap) {
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        if (pendingAnswerId.value) return
         event.preventDefault()
-
-        const index = fKeyMap[event.key]
-        const answers = currentQuestion.value?.answers || []
-
-        if (answers[index]) {
-            selectAnswer(answers[index].id)
-        }
+        goToQuestion(currentIndex.value + (event.key === 'ArrowRight' ? 1 : -1))
+        return
     }
 
-    if (event.key >= '1' && event.key <= '5') {
-        const index = parseInt(event.key) - 1
-        const answers = currentQuestion.value?.answers || []
-
-        if (answers[index]) {
-            selectAnswer(answers[index].id)
-        }
+    const index = answerIndexFromKey(event)
+    if (index === null) return
+    if (event.key.startsWith('F')) event.preventDefault() // F1 — brauzer yordami, F5 — sahifani yangilash
+    const answers = currentQuestion.value?.answers || []
+    if (answers[index]) {
+        pickAnswer(answers[index].id)
     }
 }
 
@@ -277,17 +425,13 @@ const getImageUrl = (path: string): string => {
     return path.startsWith('http') ? path : `https://timedu.uz${path}`
 }
 
-onMounted(async () => {
+onMounted(() => {
     window.addEventListener('keydown', handleKeyPress)
-    loading.value = true
-    await examStore.fetchExamStart({ type: 'RANDOM' })
-    const sessionId = examStore.exams?.data?.id || examStore.exams?.data?.sessionId
-    const timeLimit = examStore.exams?.data?.timeLimit
-    const ExamQuestions = examStore.exams?.data?.questions
-    if (ExamQuestions && ExamQuestions.length > 0) {
-        exam.value = useExam(ExamQuestions, 'exam', undefined, sessionId, timeLimit)
+    // Sahifa yangilanganda (URL'da ?count bor) tugatilmagan imtihon davom ettiriladi
+    const count = Number(route.query.count)
+    if (EXAM_QUESTION_COUNTS.includes(count)) {
+        startExam(count, false)
     }
-    loading.value = false
 })
 
 onBeforeUnmount(() => {

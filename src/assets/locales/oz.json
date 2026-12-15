@@ -80,6 +80,13 @@
         "prev": "Oldingisi",
         "fullscreen": "To‘liq ekran",
         "exit_fullscreen": "To‘liq ekrandan chiqish",
+        "choose_count": "Savollar sonini tanlang",
+        "questions_label": "ta savol",
+        "minutes": "daqiqa",
+        "confirm_answer_title": "Javobingizni tasdiqlang",
+        "confirm": "Tasdiqlash",
+        "cancel": "Bekor qilish",
+        "retake": "Qayta topshirish",
         "zoom_image": "Kattalashtirish uchun bosing",
         "close": "Yopish",
         "result_submission_failed": "Natijani yuborib bo‘lmadi"

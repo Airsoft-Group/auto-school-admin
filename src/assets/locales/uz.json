@@ -80,6 +80,13 @@
         "prev": "Олдингиси",
         "fullscreen": "Тўлиқ экран",
         "exit_fullscreen": "Тўлиқ экрандан чиқиш",
+        "choose_count": "Саволлар сонини танланг",
+        "questions_label": "та савол",
+        "minutes": "дақиқа",
+        "confirm_answer_title": "Жавобингизни тасдиқланг",
+        "confirm": "Тасдиқлаш",
+        "cancel": "Бекор қилиш",
+        "retake": "Қайта топшириш",
         "zoom_image": "Катталаштириш учун босинг",
         "close": "Ёпиш",
         "result_submission_failed": "Натижани юбориб бўлмади"

@@ -80,6 +80,13 @@
         "prev": "Назад",
         "fullscreen": "Полный экран",
         "exit_fullscreen": "Выйти из полноэкранного режима",
+        "choose_count": "Выберите количество вопросов",
+        "questions_label": "вопросов",
+        "minutes": "минут",
+        "confirm_answer_title": "Подтвердите ответ",
+        "confirm": "Подтвердить",
+        "cancel": "Отмена",
+        "retake": "Пройти заново",
         "zoom_image": "Нажмите, чтобы увеличить",
         "close": "Закрыть",
         "result_submission_failed": "Не удалось отправить результат"
