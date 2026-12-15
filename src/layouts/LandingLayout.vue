@@ -1,18 +1,26 @@
 <template>
     <div class="min-h-screen flex flex-col">
         <!-- Header -->
-        <header class="flex justify-between items-center px-6 py-4 border-b border-gray-200 bg-white sticky top-0 z-20">
+        <header class="flex flex-wrap justify-between items-center gap-y-2 px-3 sm:px-6 py-4 border-b border-gray-200 bg-white sticky top-0 z-20">
             <h1 class="flex items-center gap-2.5 text-2xl font-extrabold text-gray-800 leading-tight cursor-pointer" @click="router.push('/')">
                 <img src="/favicon.svg" alt="AvtoSchool" class="w-9 h-9 shrink-0" />
-                <span>Avto<span class="text-blue-600">School</span></span>
+                <span class="hidden sm:inline">Avto<span class="text-blue-600">School</span></span>
             </h1>
-            <div class="flex items-center gap-4">
-                <!-- Language selector -->
-                <el-select v-model="lang" @change="setLocale(locale)" class="!w-20">
-                    <el-option value="uz">UZ (Lotin)</el-option>
-                    <el-option value="oz">O‘Z (Кирилл)</el-option>
-                    <el-option value="ru">RU (Русский)</el-option>
-                </el-select>
+            <div class="flex items-center gap-2 sm:gap-4">
+                <!-- Til tugmalari: uz — kirill, oz — lotin -->
+                <div class="flex items-center rounded-lg border border-gray-200 bg-gray-50 p-0.5" role="group">
+                    <button
+                        v-for="item in languages"
+                        :key="item.code"
+                        type="button"
+                        class="px-2 sm:px-3 py-1.5 rounded-md text-xs sm:text-sm font-semibold whitespace-nowrap transition"
+                        :class="locale === item.code ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-600 hover:bg-white hover:text-blue-600'"
+                        :aria-pressed="locale === item.code"
+                        @click="changeLanguage(item.code)"
+                    >
+                        {{ item.label }}
+                    </button>
+                </div>
 
                 <!-- If user is logged in -->
                 <div v-if="user" class="relative" @mouseenter="menuOpen = true" @mouseleave="menuOpen = false">
@@ -67,7 +75,7 @@
 import { useExamStore, useUserStore } from '@/stores'
 import { setLocale } from '@/utils/i18n'
 import { ElMessageBox } from 'element-plus'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 const userStore = useUserStore()
@@ -76,16 +84,21 @@ const user = computed(() => userStore.user)
 const router = useRouter()
 const menuOpen = ref(false)
 const { t, locale } = useI18n()
-const lang = ref(localStorage.getItem('lang') || 'uz')
+// Tartib: Русский, Ўзбекча (kirill), O‘zbekcha (lotin)
+const languages = [
+    { code: 'ru', label: 'Русский' },
+    { code: 'uz', label: 'Ўзбекча' },
+    { code: 'oz', label: 'O‘zbekcha' },
+]
+const changeLanguage = (code: string) => {
+    if (code !== locale.value) setLocale(code)
+}
 
 onMounted(() => {
     if (userStore.token) {
         userStore.fetchUserInfo()
         examStore.fetchResult()
     }
-})
-watch(lang, async (newLang) => {
-    await setLocale(newLang)
 })
 const logout = async () => {
     ElMessageBox.confirm('Tizimdan chiqishni xohlaysizmi?', 'Ogohlantirish', {
